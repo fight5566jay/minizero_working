@@ -28,7 +28,7 @@ usage()
 }
 
 # check argument
-if [ $# -lt 3 ] || [ $(($# % 2)) -eq 0 ]; then
+if [ $# -lt 3 ]; then
 	usage
 else
 	game_type=$1; shift
@@ -44,6 +44,7 @@ sp_executable_file=build/${game_type}/minizero_${game_type}
 op_executable_file=minizero/learner/train.py
 overwrite_conf_str=""
 link_sgf=""
+run_stage_override=""
 while :; do
 	case $1 in
 		-h|--help) shift; usage
@@ -63,6 +64,10 @@ while :; do
 		--link_sgf) shift; link_sgf=$1
 		;;
 		-conf_str) shift; overwrite_conf_str=$1
+		;;
+		--restart) run_stage_override="r"
+		;;
+		--continue) run_stage_override="c"
 		;;
 		"") break
 		;;
@@ -88,14 +93,24 @@ fi
 
 run_stage="R"
 if [ -d ${train_dir} ]; then
-	read -n1 -p "${train_dir} has existed. (R)estart / (C)ontinue / (Q)uit? " run_stage
-	echo ""
+	if [[ ${run_stage_override} ]]; then
+		run_stage=${run_stage_override}
+		echo "${train_dir} has existed. Auto-selecting: ${run_stage^^}"
+	else
+		read -n1 -p "${train_dir} has existed. (R)estart / (C)ontinue / (Q)uit? " run_stage
+		echo ""
+	fi
 fi
 
 zero_start_iteration=1
 model_file="weight_iter_0.pt"
 if [[ ${run_stage,} == "r" ]]; then
-	rm -rf ${train_dir}
+	# rm -rf may leave behind NFS silly-rename files (.nfs*) on NFS-mounted filesystems;
+	# use || true so set -e does not abort, then clean up any remaining non-NFS files.
+	rm -rf ${train_dir} 2>/dev/null || true
+	if [ -d "${train_dir}" ]; then
+		find "${train_dir}" -mindepth 1 ! -name '.nfs*' -delete 2>/dev/null || true
+	fi
 
 	echo "create ${train_dir} ..."
 	mkdir -p ${train_dir}/model ${train_dir}/sgf
@@ -120,9 +135,14 @@ elif [[ ${run_stage,} == "c" ]]; then
 	echo y | ${sp_executable_file} -gen ${train_dir}/${new_configure_file} -conf_file ${train_dir}/${new_configure_file} -conf_str "${overwrite_conf_str}" 2>/dev/null
 
 	# friendly notification if continuing training
-	read -n1 -p "Continue training from iteration: ${zero_start_iteration}, model file: ${model_file}, configuration: ${train_dir}/${new_configure_file}. Sure? (y/n) " yn
-	[[ ${yn,,} == "y" ]] || exit
-	echo ""
+	if [[ ${run_stage_override} ]]; then
+		echo "Continue training from iteration: ${zero_start_iteration}, model file: ${model_file}, configuration: ${train_dir}/${new_configure_file}."
+		yn="y"
+	else
+		read -n1 -p "Continue training from iteration: ${zero_start_iteration}, model file: ${model_file}, configuration: ${train_dir}/${new_configure_file}. Sure? (y/n) " yn
+		[[ ${yn,,} == "y" ]] || exit
+		echo ""
+	fi
 else
 	exit
 fi

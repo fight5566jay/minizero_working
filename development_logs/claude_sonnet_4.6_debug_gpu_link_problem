@@ -1,0 +1,17 @@
+Here is a summary of all three bugs found and fixed:
+
+Bug 1 — Training hangs when directory exists (quick-run.sh + zero-server.sh)
+
+When go_9x9_gaz_n16 already exists, zero-server.sh prompts interactive R/C/Q input. But it's launched as a background pipeline process from quick-run.sh — it can never receive input, so it hangs indefinitely.
+Fix in quick-run.sh: Before backgrounding the server, quick-run.sh now checks if the training directory exists and asks the user interactively (or auto-selects restart when stdin is not a TTY). It then passes --restart or --continue to zero-server.sh.
+Fix in zero-server.sh: Added --restart and --continue flags that suppress the interactive prompts when the script is driven by quick-run.sh.
+
+Bug 2 — rm -rf fails on NFS-mounted workspace (zero-server.sh)
+
+When training was interrupted, NFS left .nfs* "silly rename" files (locked by dying processes) in the directory. zero-server.sh used rm -rf with set -e, so these NFS lock files caused the restart to abort.
+Fix in zero-server.sh: rm -rf is now run with 2>/dev/null || true (non-fatal), and a find … ! -name '.nfs*' -delete cleanup follows to remove any remaining normal files.
+
+Bug 3 — GPU unavailable in Podman container (start-container.sh)
+
+podman was mounting libnvidia-ml.so.1 but not libcuda.so.1 (the CUDA driver library). Without it, torch.cuda.is_available() returns False and the C++ SP worker segfaults when trying to use a GPU (exit 139).
+Fix in start-container.sh: The host libcuda.so.1 is now detected and bind-mounted into the container at libcuda.so.1.

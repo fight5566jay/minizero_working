@@ -80,6 +80,17 @@ fi
 container_arguments=$(echo ${container_arguments} | xargs)
 
 if [ ${container_tool} = "podman" ]; then
+	# Build a local image with the matching CUDA toolkit baked in (once only).
+	# Subsequent runs reuse the cached image without any apt-get install.
+	local_image="minizero-cuda${host_cuda_version//./-}:local"
+	if ! podman image exists "${local_image}" 2>/dev/null; then
+		echo "[minizero] Building local image '${local_image}' with ${cuda_toolkit_pkg} (one-time setup)..."
+		podman build \
+			--build-arg BASE_IMAGE="${image_name}" \
+			--build-arg CUDA_TOOLKIT_PKG="${cuda_toolkit_pkg}" \
+			-t "${local_image}" \
+			-f "$(dirname "$0")/../docker/Dockerfile.cuda12"
+	fi
 	# manually mount GPU devices (no CDI available) so NVIDIA drivers are visible inside the container
 	device_args=""
 	for path in /dev/nvidia*; do
@@ -87,9 +98,10 @@ if [ ${container_tool} = "podman" ]; then
 			device_args+=" --device=${path}"
 		fi
 	done
-	# bind-mount host nvidia-smi and its backing libnvidia-ml.so so nvidia-smi works inside the container
+	# bind-mount host nvidia-smi, libnvidia-ml.so, and libcuda.so so GPU works inside the container
 	nvidia_smi_path=$(command -v nvidia-smi 2>/dev/null)
 	nvidia_ml_lib=$(readlink -f /lib/x86_64-linux-gnu/libnvidia-ml.so.1 2>/dev/null || readlink -f /usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1 2>/dev/null)
+	nvidia_cuda_lib=$(readlink -f /lib/x86_64-linux-gnu/libcuda.so.1 2>/dev/null || readlink -f /usr/lib/x86_64-linux-gnu/libcuda.so.1 2>/dev/null)
 	nvidia_mount_args=""
 	if [ -n "${nvidia_smi_path}" ]; then
 		nvidia_mount_args+=" -v ${nvidia_smi_path}:${nvidia_smi_path}:ro"
@@ -97,17 +109,11 @@ if [ ${container_tool} = "podman" ]; then
 	if [ -n "${nvidia_ml_lib}" ]; then
 		nvidia_mount_args+=" -v ${nvidia_ml_lib}:/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro"
 	fi
-	podman_cuda_init_cmd="set -e; \
-echo '[minizero] host CUDA version: ${host_cuda_version}'; \
-if ! command -v nvcc >/dev/null 2>&1 || ! nvcc --version | grep -q 'release ${host_cuda_version},'; then \
-	echo '[minizero] installing ${cuda_toolkit_pkg} in container...'; \
-	apt-get update -qq; \
-	apt-get install -y --no-install-recommends ${cuda_toolkit_pkg}; \
-	apt-get clean; rm -rf /var/lib/apt/lists/*; \
-fi; \
-exec bash"
-	echo "$container_tool run ${container_arguments}${device_args}${nvidia_mount_args} --cap-add=SYS_PTRACE --security-opt seccomp=unconfined --network=host --ipc=host --rm -it ${container_volume} ${image_name} bash -lc \"${podman_cuda_init_cmd}\""
-	$container_tool run ${container_arguments}${device_args}${nvidia_mount_args} --cap-add=SYS_PTRACE --security-opt seccomp=unconfined --network=host --ipc=host --rm -it ${container_volume} ${image_name} bash -lc "${podman_cuda_init_cmd}"
+	if [ -n "${nvidia_cuda_lib}" ]; then
+		nvidia_mount_args+=" -v ${nvidia_cuda_lib}:/lib/x86_64-linux-gnu/libcuda.so.1:ro"
+	fi
+	echo "$container_tool run ${container_arguments}${device_args}${nvidia_mount_args} --cap-add=SYS_PTRACE --security-opt seccomp=unconfined --network=host --ipc=host --rm -it ${container_volume} ${local_image}"
+	$container_tool run ${container_arguments}${device_args}${nvidia_mount_args} --cap-add=SYS_PTRACE --security-opt seccomp=unconfined --network=host --ipc=host --rm -it ${container_volume} "${local_image}"
 elif [ ${container_tool} = "docker" ]; then
 	# manually mount GPU devices into Docker to resolve 'Failed to Initialize NVML: Unknown Error'
 	device_args="--gpus all"

@@ -419,11 +419,28 @@ if [[ $mode == train ]]; then # ================================ TRAIN =========
 
     log INFO "Training folder: $train_dir"
 
+    # if the training directory already exists, resolve restart/continue before backgrounding the server
+    server_run_stage_flag=""
+    if [ -d "$train_dir" ]; then
+        if [ -t 0 ]; then
+            read -n1 -rp "$train_dir already exists. (R)estart / (C)ontinue / (Q)uit? " server_run_stage </dev/tty
+            echo "" >&2
+        else
+            server_run_stage="r"
+            log WARN "$train_dir already exists, defaulting to restart"
+        fi
+        case "${server_run_stage,,}" in
+        r)  server_run_stage_flag="--restart" ;;
+        c)  server_run_stage_flag="--continue" ;;
+        *)  log INFO "Cancelled."; exit 0 ;;
+        esac
+    fi
+
     declare -A PID
 
     # launch zero server
     {
-        $launch scripts/zero-server.sh $game $conf_file $zero_end_iteration -n "$train_dir" -g ${CUDA_VISIBLE_DEVICES//,/} -conf_str "$conf_str"
+        $launch scripts/zero-server.sh $game $conf_file $zero_end_iteration -n "$train_dir" -g ${CUDA_VISIBLE_DEVICES//,/} -conf_str "$conf_str" ${server_run_stage_flag}
     } 2>&1 | tee >(watchdog "Worker Disconnection|^Failed to|Segmentation fault|Killed|Aborted|^[A-Za-z.]+Error") | colorize OUT_TRAIN &
     PID[$!]=server
     server_pid=$!
