@@ -86,10 +86,9 @@ if [ ${container_tool} = "podman" ]; then
 	if ! podman image exists "${local_image}" 2>/dev/null; then
 		echo "[minizero] Building local image '${local_image}' with ${cuda_toolkit_pkg} (one-time setup)..."
 		podman build \
-			--build-arg BASE_IMAGE="${image_name}" \
 			--build-arg CUDA_TOOLKIT_PKG="${cuda_toolkit_pkg}" \
 			-t "${local_image}" \
-			-f "$(dirname "$0")/../docker/Dockerfile.cuda12"
+			-f "$(dirname "$0")/../docker/Dockerfile"
 	fi
 	# manually mount GPU devices (no CDI available) so NVIDIA drivers are visible inside the container
 	device_args=""

@@ -68,5 +68,12 @@ RUN apt-get update && \
     rm -rf gogui-1.4.9 gogui-1.4.9.zip && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# Install a matching CUDA toolkit so the container works with newer host drivers.
+# CUDA_TOOLKIT_PKG is defaultly set to cuda-toolkit-12-2, but it could be overridden at build time (in start-container.sh).
+ARG CUDA_TOOLKIT_PKG=cuda-toolkit-12-2
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ${CUDA_TOOLKIT_PKG} && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
 RUN mkdir /workspace
 WORKDIR /workspace
