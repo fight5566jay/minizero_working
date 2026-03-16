@@ -25,6 +25,7 @@ target_include_directories(
     surakarta
     tictactoe
     stochastic
+    stochastic/mahjong
     stochastic/puzzle2048
     stochastic/tetrisblockpuzzle
 )

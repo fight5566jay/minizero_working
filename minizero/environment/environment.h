@@ -67,6 +67,11 @@ typedef minizero::env::killallgo::KillAllGoEnvLoader EnvironmentLoader;
 typedef minizero::env::linesofaction::LinesOfActionAction Action;
 typedef minizero::env::linesofaction::LinesOfActionEnv Environment;
 typedef minizero::env::linesofaction::LinesOfActionEnvLoader EnvironmentLoader;
+#elif MAHJONG
+#include "mahjong.h"
+typedef minizero::env::mahjong::MahjongAction Action;
+typedef minizero::env::mahjong::MahjongEnv Environment;
+typedef minizero::env::mahjong::MahjongEnvLoader EnvironmentLoader;
 #elif NOGO
 #include "nogo.h"
 typedef minizero::env::nogo::NoGoAction Action;
@@ -125,6 +130,8 @@ inline void setUpEnv()
     killallgo::initialize();
 #elif LINESOFACTION
     linesofaction::initialize();
+#elif MAHJONG
+    mahjong::initialize();
 #elif NOGO
     nogo::initialize();
 #elif TETRISBLOCKPUZZLE
