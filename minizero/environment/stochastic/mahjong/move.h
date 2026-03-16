@@ -20,7 +20,7 @@ enum class MoveType {
     Move_UpgradeKong,
     Move_WinByOther,
     Move_WinBySelf,
-    // Move_Riichi,
+    Move_Riichi,
     Move_DrawUselessTile, // special usage, you can consider it as empty move.
     Move_Size
 };
@@ -31,8 +31,8 @@ public:
 
     Move() : m_oMoveType(MoveType::Move_Init), m_iMainPlayer(1), m_iRelatedPlayer(-1) {}
     Move(const MoveType& oMoveType, const int& iPlayer = 1, const int& iRelatedPlayer = -1) : m_oMoveType(oMoveType), m_iMainPlayer(iPlayer), m_iRelatedPlayer(iRelatedPlayer) {}
-    Move(const MoveType& oMoveType, const vector<Tile>& vTiles, const int& iPlayer = 1, const int& iRelatedPlayer = -1) : m_oMoveType(oMoveType), m_vTiles(vTiles), m_iMainPlayer(iPlayer), m_iRelatedPlayer(iRelatedPlayer) {}
-    Move(const MoveType& oMoveType, const Tile& oTile, const int& iPlayer = 1, const int& iRelatedPlayer = -1) : m_oMoveType(oMoveType), m_vTiles({oTile}), m_iMainPlayer(iPlayer), m_iRelatedPlayer(iRelatedPlayer) {}
+    Move(const MoveType& oMoveType, const vector<Tile>& vTiles, const int& iPlayer = 1, const int& iRelatedPlayer = -1);
+    Move(const MoveType& oMoveType, const Tile& oTile, const int& iPlayer = 1, const int& iRelatedPlayer = -1);
     // Move(const MeldType& oMeldType, const vector<Tile>& vTiles, const int& iPlayer = 1) { *this = Move(toMoveType(oMeldType), vTiles, iPlayer); }
     // Move(const MeldType& oMeldType, const Tile& oTile, const int& iPlayer = 1) { *this = Move(toMoveType(oMeldType), oTile, iPlayer); }
 
@@ -51,6 +51,9 @@ public:
 
     inline bool operator==(const Move& rhs) const { return m_oMoveType == rhs.m_oMoveType && m_vTiles == rhs.m_vTiles && m_iMainPlayer == rhs.m_iMainPlayer; }
     inline bool operator!=(const Move& rhs) const { return !(*this == rhs); }
+
+protected:
+    void _arrangeTilesForEatMove();
 
 private:
     MoveType m_oMoveType;

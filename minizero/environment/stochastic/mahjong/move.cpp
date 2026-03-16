@@ -27,6 +27,16 @@ using std::string;
     }
 }*/
 
+Move::Move(const MoveType& oMoveType, const vector<Tile>& vTiles, const int& iPlayer, const int& iRelatedPlayer) : m_oMoveType(oMoveType), m_vTiles(vTiles), m_iMainPlayer(iPlayer), m_iRelatedPlayer(iRelatedPlayer)
+{
+    _arrangeTilesForEatMove();
+}
+
+Move::Move(const MoveType& oMoveType, const Tile& oTile, const int& iPlayer, const int& iRelatedPlayer) : m_oMoveType(oMoveType), m_vTiles({oTile}), m_iMainPlayer(iPlayer), m_iRelatedPlayer(iRelatedPlayer)
+{
+    _arrangeTilesForEatMove();
+}
+
 string Move::toString() const
 {
     switch (m_oMoveType) {
@@ -55,6 +65,8 @@ string Move::toString() const
         case MoveType::Move_WinByOther:
         case MoveType::Move_WinBySelf:
             return "W";
+        case MoveType::Move_Riichi:
+            return "R";
         case MoveType::Move_DrawUselessTile:
             return "M0";
         case MoveType::Move_Size:
@@ -65,4 +77,88 @@ string Move::toString() const
             return string();
     }
     return string();
+}
+
+void Move::_arrangeTilesForEatMove()
+{
+    if (m_oMoveType == MoveType::Move_EatRight || m_oMoveType == MoveType::Move_EatMiddle || m_oMoveType == MoveType::Move_EatLeft) {
+        assert(m_vTiles.size() == 3 || m_vTiles.size() == 1);
+
+        if (m_vTiles.size() == 3) {
+            // Find the order of the three tiles.
+            Tile oBig, oMid, oSmall;
+            if (m_vTiles[0] < m_vTiles[1] && m_vTiles[0] < m_vTiles[2]) {
+                oSmall = m_vTiles[0];
+                if (m_vTiles[1] < m_vTiles[2]) {
+                    // 0 < 1 < 2
+                    oMid = m_vTiles[1];
+                    oBig = m_vTiles[2];
+                } else {
+                    // 0 < 2 < 1
+                    oMid = m_vTiles[2];
+                    oBig = m_vTiles[1];
+                }
+            } else if (m_vTiles[1] < m_vTiles[0] && m_vTiles[1] < m_vTiles[2]) {
+                oSmall = m_vTiles[1];
+                if (m_vTiles[0] < m_vTiles[2]) {
+                    // 1 < 0 < 2
+                    oMid = m_vTiles[0];
+                    oBig = m_vTiles[2];
+                } else {
+                    // 1 < 2 < 0
+                    oMid = m_vTiles[2];
+                    oBig = m_vTiles[0];
+                }
+            } else {
+                oSmall = m_vTiles[2];
+                if (m_vTiles[0] < m_vTiles[1]) {
+                    // 2 < 0 < 1
+                    oMid = m_vTiles[0];
+                    oBig = m_vTiles[1];
+                } else {
+                    // 2 < 1 < 0
+                    oMid = m_vTiles[1];
+                    oBig = m_vTiles[0];
+                }
+            }
+
+            // Rearrange: put the target tile at the first element of the vector, and the other two tiles in the right order.
+            switch (m_oMoveType) {
+                case MoveType::Move_EatRight:
+                    m_vTiles = {oBig, oSmall, oMid};
+                    break;
+                case MoveType::Move_EatMiddle:
+                    m_vTiles = {oMid, oSmall, oBig};
+                    break;
+                case MoveType::Move_EatLeft:
+                    m_vTiles = {oSmall, oMid, oBig};
+                    break;
+                default:
+                    // It could be other move types, but we don't care about the order of the tiles for those move types.
+                    // Hence, doing nothing is fine.
+                    break;
+            }
+
+        } else if (m_vTiles.size() == 1) {
+            // only target tile is given, we can infer the other two tiles.
+            switch (m_oMoveType) {
+                case MoveType::Move_EatRight:
+                    m_vTiles.push_back(m_vTiles[0] - 2);
+                    m_vTiles.push_back(m_vTiles[0] - 1);
+                    break;
+                case MoveType::Move_EatMiddle:
+                    m_vTiles.push_back(m_vTiles[0] - 1);
+                    m_vTiles.push_back(m_vTiles[0] + 1);
+                    break;
+                case MoveType::Move_EatLeft:
+                    m_vTiles.push_back(m_vTiles[0] + 1);
+                    m_vTiles.push_back(m_vTiles[0] + 2);
+                    break;
+                default:
+                    // It could be other move types, but we don't care about the order of the tiles for those move types.
+                    // Hence, doing nothing is fine.
+                    break;
+            }
+        }
+    }
 }
